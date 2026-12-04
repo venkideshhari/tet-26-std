@@ -37,6 +37,9 @@
       </nav>
 
       <div class="topbar-right">
+        <button type="button" id="btn-xp-badge" class="icon-pill xp-pill" title="Today's XP & Study Streak (Click for Mission)">
+          <span id="xp-badge-label">★ 0 XP</span>
+        </button>
         <button type="button" id="btn-pomo" class="icon-pill" title="25-min Focus & Eye-Rest Timer">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
           <span id="pomo-label">25m</span>
@@ -91,6 +94,19 @@
             <button type="button" class="seg-item" data-global-lang="en">English</button>
             <button type="button" class="seg-item" data-global-lang="ta">தமிழ் Only</button>
           </div>
+        </div>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">Focus Companion &amp; Chimes</div>
+        <div class="seg-ctrl" style="margin-bottom:8px;">
+          <button type="button" class="seg-item" data-sound="on">🔔 Chimes On</button>
+          <button type="button" class="seg-item" data-sound="off">🔕 Silent</button>
+        </div>
+        <div class="seg-ctrl">
+          <button type="button" class="seg-item" data-daily-goal="15">Goal: 15m</button>
+          <button type="button" class="seg-item" data-daily-goal="30">30m</button>
+          <button type="button" class="seg-item" data-daily-goal="60">60m</button>
         </div>
       </div>
 

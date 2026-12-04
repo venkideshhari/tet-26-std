@@ -191,7 +191,7 @@ body.focus-mode .container { padding-top: 24px; }
   flex-shrink: 0;
 }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-name { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+.brand-name { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; }
 .brand-tag { font-size: 11px; color: var(--muted); font-weight: 600; }
 
 .navtabs {
@@ -235,6 +235,7 @@ body.focus-mode .container { padding-top: 24px; }
   padding: 6px 11px;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -471,6 +472,7 @@ body.focus-mode .container { padding-top: 24px; }
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 999px;
+  white-space: nowrap;
   background: var(--primary-soft);
   color: var(--primary);
 }
@@ -867,8 +869,9 @@ tr:nth-child(even) td { background: rgba(128, 128, 128, 0.03); }
 
 @media (max-width: 900px) {
   .navtabs, .brand-tag, .hide-sm { display: none; }
-  .topbar-inner { padding: 8px 12px; gap: 8px; }
-  .icon-pill { padding: 6px 9px; font-size: 12.5px; }
+  .topbar-inner { padding: 8px 10px; gap: 6px; }
+  .topbar-right { gap: 5px; }
+  .icon-pill { padding: 5px 8px; font-size: 12px; }
   .hero-banner { grid-template-columns: minmax(0, 1fr); padding: 20px 18px; }
   .hero-ring-card { min-width: 0; width: 100%; }
   .reader-shell, .exam-layout { grid-template-columns: minmax(0, 1fr); }
@@ -890,11 +893,217 @@ tr:nth-child(even) td { background: rgba(128, 128, 128, 0.03); }
   }
   .dock-btn.active { color: var(--primary); }
   .container { padding: 14px 12px 92px; }
+  .xp-pill { padding: 5px 7px; font-size: 11.5px; }
+  .brand-name { font-size: 13.5px; }
 }
+
+/* ==========================================================================
+   Deep Flow & Motivational Study Mechanics (Zero Eye Strain)
+   ========================================================================== */
+.xp-pill {
+  background: var(--warn-bg);
+  color: var(--accent);
+  border-color: var(--warn-bd);
+}
+[data-theme="night"] .xp-pill {
+  color: #f6c46d;
+  border-color: #6b5225;
+}
+
+.hero-countdown-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.streak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+
+.ring-wrap {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  margin: 0 auto 8px;
+}
+.ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--surface-2); stroke-width: 8; }
+.ring-fg {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+/* Today's 3-Step Flow Mission Card */
+.mission-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.mission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.mission-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  border-radius: 13px;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  transition: border-color 0.15s, transform 0.12s, background 0.15s;
+}
+.mission-item:hover { border-color: var(--primary); transform: translateY(-1px); }
+.mission-item.done { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-tx); }
+.mission-check {
+  width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 1.5px solid var(--border);
+  font-size: 12.5px; font-weight: 800;
+}
+.mission-item.done .mission-check { background: var(--ok-bd); border-color: var(--ok-bd); color: #fff; }
+
+/* Colorful Subject Course Cards (Muted Jewel Tones) */
+.course-card {
+  border-top: 3.5px solid var(--subj-color, var(--primary));
+  position: relative;
+}
+.course-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--subj-bg, var(--primary-soft));
+  color: var(--subj-color, var(--primary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+.course-card .course-chip {
+  background: var(--subj-bg, var(--primary-soft));
+  color: var(--subj-color, var(--primary));
+}
+.course-card .progress-fill {
+  background: var(--subj-color, var(--primary));
+}
+
+/* Tailored Calm Jewel-Tone Subject Accents (Light & Night Tuned) */
+.subj-0 { --subj-color: #4657b8; --subj-bg: #ebeffe; }
+.subj-1 { --subj-color: #b45335; --subj-bg: #fceee9; }
+.subj-2 { --subj-color: #1c7684; --subj-bg: #e5f4f6; }
+.subj-3 { --subj-color: #9e6519; --subj-bg: #fbf2e3; }
+.subj-4 { --subj-color: #1f7a54; --subj-bg: #e6f4ed; }
+.subj-5 { --subj-color: #6b4c9a; --subj-bg: #f1ebf9; }
+.subj-6 { --subj-color: #2463a5; --subj-bg: #e7f0fa; }
+.subj-7 { --subj-color: #9a4563; --subj-bg: #fae9ef; }
+
+[data-theme="night"] .subj-0 { --subj-color: #91a2ff; --subj-bg: #22263c; }
+[data-theme="night"] .subj-1 { --subj-color: #e89278; --subj-bg: #36221c; }
+[data-theme="night"] .subj-2 { --subj-color: #6bc6d4; --subj-bg: #1c3135; }
+[data-theme="night"] .subj-3 { --subj-color: #e2ad5c; --subj-bg: #342919; }
+[data-theme="night"] .subj-4 { --subj-color: #5bc999; --subj-bg: #1a3127; }
+[data-theme="night"] .subj-5 { --subj-color: #b79ae6; --subj-bg: #2a2238; }
+[data-theme="night"] .subj-6 { --subj-color: #7ab3ef; --subj-bg: #1d2b3c; }
+[data-theme="night"] .subj-7 { --subj-color: #e38da9; --subj-bg: #362028; }
+
+.session-banner {
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+/* Active Recall Blur Mode Inside E-Book */
+.blur-recall b {
+  filter: blur(5px);
+  background: var(--warn-bg);
+  border-radius: 4px;
+  padding: 0 3px;
+  cursor: pointer;
+  transition: filter 0.16s ease, background 0.16s ease;
+}
+.blur-recall b:hover,
+.blur-recall b.revealed {
+  filter: none;
+  background: transparent;
+}
+
+/* Inline Unit Knowledge Check & Flow Next Card */
+.inline-check-card {
+  background: var(--en-bg);
+  border: 1.5px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin: 14px 0;
+}
+.flow-victory-banner {
+  background: var(--ok-bg);
+  border: 1.5px solid var(--ok-bd);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--ok-tx);
+  animation: fadeSlide 0.22s ease;
+}
+
+@keyframes popOk {
+  0% { transform: scale(0.985); }
+  50% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+.opt-btn.correct { animation: popOk 0.24s ease; }
 
 @media (max-width: 620px) {
   .resp-table-wrap { display: none; }
   .fact-cards { display: grid; }
   .ctrl-select-light { width: 100%; flex: 1 1 100%; }
   .ctrl-input { min-width: 0; flex: 1 1 100%; }
+  .toast { left: 12px; right: 12px; text-align: center; font-size: 13px; padding: 9px 14px; }
 }

@@ -19,6 +19,12 @@
     langMode: "bilingual",
     focusMode: false,
     mobSidebarOpen: false,
+    xp: 0,
+    dailyGoalMins: 30,
+    soundOn: true,
+    blurRecall: false,
+    studyStreakDays: 1,
+    dailyStats: { date: "", secs: 0, units: 0, qSolved: 0, cards: 0 },
     ebookId: "ch3_cdp",
     ebookModIdx: 0,
     ebookStepMode: true,
@@ -35,6 +41,7 @@
     bankFlashIdx: 0,
     bankStreak: 0,
     bankWeakUids: null,
+    bankPowerUids: null,
     rapidIdx: 0,
     rapidMode: "cards",
     rapidCardIdx: 0,
@@ -59,6 +66,65 @@
   let pomoRunning = false;
   let pomoSecs = 25 * 60;
   let pomoHandle = null;
+  let audioCtx = null;
+
+  function todayKey(offsetDays = 0) {
+    const d = new Date(Date.now() + offsetDays * 86400000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function ensureTodayStats() {
+    const today = todayKey(0);
+    const ds = state.dailyStats || { date: "", secs: 0, units: 0, qSolved: 0, cards: 0 };
+    if (ds.date !== today) {
+      if (ds.date === todayKey(-1) && (ds.secs >= 60 || ds.qSolved > 0 || ds.units > 0 || ds.cards > 0)) {
+        state.studyStreakDays = (state.studyStreakDays || 1) + 1;
+      } else if (ds.date && ds.date !== todayKey(-1)) {
+        state.studyStreakDays = 1;
+      }
+      state.dailyStats = { date: today, secs: 0, units: 0, qSolved: 0, cards: 0 };
+      saveState();
+    }
+  }
+
+  function playChime(kind) {
+    if (!state.soundOn) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const notes = kind === "win" ? [523.25, 659.25, 783.99] : kind === "bad" ? [246.94] : [587.33, 739.99];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const t0 = audioCtx.currentTime + idx * 0.065;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(kind === "bad" ? 0.025 : 0.045, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.24);
+      });
+    } catch (_) {
+      /* ignore audio autoplay blocks */
+    }
+  }
+
+  function updateXpBadge() {
+    const el = document.getElementById("xp-badge-label");
+    if (el) el.textContent = `★ ${state.xp || 0} XP`;
+  }
+
+  function awardXp(pts, msg = "", soundKind = "ok") {
+    state.xp = (state.xp || 0) + pts;
+    updateXpBadge();
+    if (soundKind) playChime(soundKind);
+    if (msg) toast(`${msg} (+${pts} XP)`);
+  }
 
   function loadState() {
     try {
@@ -156,6 +222,9 @@
     document.querySelectorAll("[data-set-theme]").forEach((b) => b.classList.toggle("active", b.dataset.setTheme === state.theme));
     document.querySelectorAll("[data-font]").forEach((b) => b.classList.toggle("active", b.dataset.font === state.font));
     document.querySelectorAll("[data-global-lang]").forEach((b) => b.classList.toggle("active", b.dataset.globalLang === state.langMode));
+    document.querySelectorAll("[data-sound]").forEach((b) => b.classList.toggle("active", (b.dataset.sound === "on") === Boolean(state.soundOn)));
+    document.querySelectorAll("[data-daily-goal]").forEach((b) => b.classList.toggle("active", Number(b.dataset.dailyGoal) === Number(state.dailyGoalMins || 30)));
+    updateXpBadge();
   }
 
   function setTopProgress(pct) {
@@ -205,8 +274,16 @@
   }
 
   async function init() {
+    ensureTodayStats();
     applyThemeAndPrefs();
     bindGlobalControls();
+    setInterval(() => {
+      if (!document.hidden && DATA.meta) {
+        ensureTodayStats();
+        state.dailyStats.secs = (state.dailyStats.secs || 0) + 10;
+        saveState();
+      }
+    }, 10000);
 
     try {
       const [meta, chapters, rapid, questions] = await Promise.all([
@@ -276,6 +353,7 @@
 
   function bindGlobalControls() {
     document.getElementById("btn-home-logo").onclick = () => switchTab("dashboard");
+    document.getElementById("btn-xp-badge")?.addEventListener("click", () => switchTab("dashboard"));
     document.getElementById("main-nav").addEventListener("click", (e) => {
       const btn = e.target.closest(".navtab");
       if (btn) switchTab(btn.dataset.tab);
@@ -306,6 +384,20 @@
     });
     document.querySelectorAll("[data-global-lang]").forEach((b) => {
       b.addEventListener("click", () => { state.langMode = b.dataset.globalLang; applyThemeAndPrefs(); saveState(); render(); });
+    });
+    document.querySelectorAll("[data-sound]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.soundOn = b.dataset.sound === "on";
+        applyThemeAndPrefs(); saveState();
+        if (state.soundOn) playChime("ok");
+      });
+    });
+    document.querySelectorAll("[data-daily-goal]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.dailyGoalMins = Number(b.dataset.dailyGoal) || 30;
+        applyThemeAndPrefs(); saveState();
+        if (state.tab === "dashboard") renderDashboard(document.getElementById("app-root"));
+      });
     });
 
     document.getElementById("pop-open-guide").onclick = () => {
@@ -352,7 +444,10 @@
       const tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "f" || e.key === "F") toggleFocus();
-      else if (state.tab === "bank" && state.bankFlashMode) {
+      else if (state.tab === "ebook" && state.ebookStepMode) {
+        if (e.key === "ArrowLeft") document.getElementById("btn-tstep-prev")?.click();
+        else if (e.key === "ArrowRight") document.getElementById("btn-tstep-next")?.click();
+      } else if (state.tab === "bank" && state.bankFlashMode) {
         if (e.key === "ArrowLeft") document.getElementById("fc-prev")?.click();
         else if (e.key === "ArrowRight") document.getElementById("fc-next")?.click();
         else if (["1", "2", "3", "4"].includes(e.key)) {
@@ -408,7 +503,51 @@
   /* ------------------------------------------------------------------
    * 1. HOME / VISUAL SUBJECT COURSE STUDIO
    * ------------------------------------------------------------------ */
+  const SUBJECT_META = [
+    { icon: "🧠", cls: "subj-0" },
+    { icon: "📜", cls: "subj-1" },
+    { icon: "📘", cls: "subj-2" },
+    { icon: "🏛️", cls: "subj-3" },
+    { icon: "🌍", cls: "subj-4" },
+    { icon: "⚖️", cls: "subj-5" },
+    { icon: "📊", cls: "subj-6" },
+    { icon: "🧭", cls: "subj-7" },
+  ];
+
+  function startPowerDrill() {
+    const all = DATA.questions.questions;
+    const subjects = ["CDP", "Tamil", "English", "History", "Geography", "Civics", "Economics", "SS Pedagogy"];
+    const picked = [];
+    const used = new Set();
+    subjects.forEach((subj) => {
+      const pool = all.filter((q) => q.subject === subj && !state.bankAnswers[q.uid]);
+      const src = pool.length ? pool : all.filter((q) => q.subject === subj);
+      if (src.length) {
+        const chosen = src[Math.floor(Math.random() * Math.min(src.length, 30))];
+        picked.push(chosen.uid);
+        used.add(chosen.uid);
+      }
+    });
+    const extra = all.filter((q) => !used.has(q.uid) && !state.bankAnswers[q.uid]);
+    while (picked.length < 10 && extra.length) {
+      const idx = Math.floor(Math.random() * Math.min(extra.length, 40));
+      picked.push(extra.splice(idx, 1)[0].uid);
+    }
+    state.bankPowerUids = picked;
+    state.bankWeakUids = null;
+    state.bankPool = "all";
+    state.bankSubject = "All";
+    state.bankBadge = "All";
+    state.bankOnly = "all";
+    state.bankSearch = "";
+    state.bankFlashMode = true;
+    state.bankFlashIdx = 0;
+    switchTab("bank");
+    toast("⚡ 10-Q Power Drill ready! Keep your streak alive.");
+  }
+
   function renderDashboard(root) {
+    ensureTodayStats();
     const totalMods = DATA.chapters.chapters.reduce((s, c) => s + c.modules.length, 0);
     const doneMods = state.completedModules.length;
     const modPct = Math.round((doneMods / Math.max(1, totalMods)) * 100);
@@ -420,14 +559,30 @@
     const doneMocks = Object.keys(state.mockScores).filter((k) => k.startsWith("mock_")).length;
     const practicedCount = Object.keys(state.bankAnswers).length;
 
+    const examMs = new Date("2026-12-20T09:30:00").getTime();
+    const nowMs = Date.now();
+    const daysLeft = Math.max(0, Math.ceil((examMs - nowMs) / 86400000));
+    const ds = state.dailyStats || { secs: 0, units: 0, qSolved: 0, cards: 0 };
+    const goalMins = Number(state.dailyGoalMins || 30);
+    const minsToday = Math.floor((ds.secs || 0) / 60);
+    const ringPct = Math.min(100, Math.round(((ds.secs || 0) / Math.max(60, goalMins * 60)) * 100));
+    const dashCircum = 2 * Math.PI * 38;
+    const dashOffset = dashCircum * (1 - ringPct / 100);
+
     const courseCardsHtml = DATA.chapters.chapters
-      .map((ch) => {
+      .map((ch, idx) => {
+        const meta = SUBJECT_META[idx] || SUBJECT_META[0];
         const doneInCh = ch.modules.filter((_, i) => state.completedModules.includes(`${ch.id}:${i}`)).length;
         const pct = Math.round((doneInCh / ch.modules.length) * 100);
-        return `<button type="button" class="course-card" data-open-ch="${ch.id}">
+        const isCur = ch.id === curCh.id;
+        const chShort = ch.chapter.replace("Chapter ", "Ch. ");
+        return `<button type="button" class="course-card ${meta.cls}" data-open-ch="${ch.id}">
           <div class="course-top">
-            <span class="course-chip">${esc(ch.chapter)} • ${ch.modules.length} Units</span>
-            <span style="font-size:12px;font-weight:700;color:var(--muted);">${doneInCh}/${ch.modules.length}</span>
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="course-icon" aria-hidden="true">${meta.icon}</span>
+              <span class="course-chip">${esc(chShort)} • ${ch.modules.length}u</span>
+            </div>
+            <span style="font-size:12px;font-weight:800;color:${isCur ? "var(--subj-color)" : "var(--muted)"};white-space:nowrap;">${isCur ? "▶ " : ""}${doneInCh}/${ch.modules.length}</span>
           </div>
           <div class="course-title">${esc(ch.title)}</div>
           <div class="course-ta">${esc(ch.title_ta)}</div>
@@ -435,6 +590,11 @@
         </button>`;
       })
       .join("");
+
+    const m1Done = (ds.units || 0) >= 1;
+    const m2Done = (ds.qSolved || 0) >= 10;
+    const m3Done = (ds.cards || 0) >= 5;
+    const missionCompleteCount = [m1Done, m2Done, m3Done].filter(Boolean).length;
 
     const dayPillsHtml = DATA.meta.revision_plan_17_days
       .map((_, i) => {
@@ -452,28 +612,72 @@
     root.innerHTML = `
       <section class="hero-banner">
         <div>
-          <span class="hero-kicker">TNTET 2026 Paper II • Exam: 20 Dec 2026 FN (Tentative as of 04 Dec)</span>
-          <h1 class="hero-title">Continue Studying, Step by Step.</h1>
+          <div class="hero-countdown-row">
+            <span class="hero-kicker" style="margin-bottom:0;">⏳ ${daysLeft} Days to Exam • 20 Dec 2026 FN</span>
+            <span class="streak-chip">🔥 ${state.studyStreakDays || 1}-Day Streak • ★ ${state.xp || 0} XP</span>
+          </div>
+          <h1 class="hero-title">Stay in Your Flow. Pass TNTET 2026.</h1>
           <p class="hero-sub">
-            Up next in your book: <b>${esc(curCh.chapter)} — ${esc(curMod.title)}</b>. Tap Focus (or press <code>F</code>) for zero distractions, or pick a subject card below.
+            Resume <b>${esc(curCh.chapter)} — ${esc(curMod.title)}</b>, finish with the built-in 2-Q Quick Check, or jump straight into a 10-question Power Drill to stay sharp.
           </p>
           <div class="filter-bar" style="margin-bottom:0;">
-            <button type="button" class="btn" id="dash-resume-book">Continue Reading →</button>
-            <button type="button" class="btn secondary" id="dash-start-quiz">Quick Practice Card</button>
+            <button type="button" class="btn" id="dash-resume-book">Continue Learning →</button>
+            <button type="button" class="btn accent" id="dash-power-drill">⚡ 10-Q Power Drill</button>
             <button type="button" class="btn secondary" id="dash-start-mock">${state.activeExam ? "Resume Mock" : "150-Q Mock Test"}</button>
           </div>
         </div>
         <div class="hero-ring-card">
-          <div style="font-size:28px;font-weight:800;color:var(--primary);line-height:1.1;">${doneMods} / ${totalMods}</div>
-          <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px;">Units Completed (${modPct}%)</div>
-          <div class="progress-track" style="margin-bottom:10px;"><div class="progress-fill" style="width:${modPct}%"></div></div>
-          <div style="font-size:12.5px;color:var(--text-soft);"><b>${practicedCount}</b> Qs solved • <b>${doneMocks}/6</b> Mocks</div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 92 92">
+              <circle class="ring-bg" cx="46" cy="46" r="38"></circle>
+              <circle class="ring-fg" cx="46" cy="46" r="38" stroke-dasharray="${dashCircum.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
+            </svg>
+            <div class="ring-center">
+              <strong style="font-size:19px;color:var(--primary);">${ringPct}%</strong>
+              <span style="font-size:10.5px;color:var(--muted);font-weight:700;">TODAY</span>
+            </div>
+          </div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);">${minsToday} / ${goalMins} min Daily Goal</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;"><b>${doneMods}/${totalMods}</b> Units • <b>${practicedCount}</b> Qs • <b>${doneMocks}/6</b> Mocks</div>
+        </div>
+      </section>
+
+      <section class="mission-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 style="margin:0;font-size:1.12em;">Today's 3-Step Anti-Sleep Flow (${missionCompleteCount}/3)</h2>
+            <span class="section-sub">Read → Test → Recall keeps your brain active and moving forward</span>
+          </div>
+          ${missionCompleteCount === 3 ? `<span class="badge badge-final">🎉 Daily Mission Complete!</span>` : ""}
+        </div>
+        <div class="mission-grid">
+          <button type="button" class="mission-item ${m1Done ? "done" : ""}" id="mis-read">
+            <div>
+              <div style="font-size:12px;font-weight:800;text-transform:uppercase;opacity:0.8;">Step 1 • Learn Book</div>
+              <div style="font-weight:700;">Finish 1 Study Unit (${Math.min(1, ds.units || 0)}/1)</div>
+            </div>
+            <span class="mission-check">${m1Done ? "✓" : "1"}</span>
+          </button>
+          <button type="button" class="mission-item ${m2Done ? "done" : ""}" id="mis-quiz">
+            <div>
+              <div style="font-size:12px;font-weight:800;text-transform:uppercase;opacity:0.8;">Step 2 • Practice</div>
+              <div style="font-weight:700;">Solve 10 MCQs (${Math.min(10, ds.qSolved || 0)}/10)</div>
+            </div>
+            <span class="mission-check">${m2Done ? "✓" : "2"}</span>
+          </button>
+          <button type="button" class="mission-item ${m3Done ? "done" : ""}" id="mis-cards">
+            <div>
+              <div style="font-size:12px;font-weight:800;text-transform:uppercase;opacity:0.8;">Step 3 • Flash Cards</div>
+              <div style="font-weight:700;">Master 5 Cards (${Math.min(5, ds.cards || 0)}/5)</div>
+            </div>
+            <span class="mission-check">${m3Done ? "✓" : "3"}</span>
+          </button>
         </div>
       </section>
 
       <div class="section-hdr">
-        <h2>Your 8 Study Modules</h2>
-        <span class="section-sub">Clean bite-sized bilingual cards • Tap any subject to begin</span>
+        <h2>Your 8 Subject Studios</h2>
+        <span class="section-sub">Color-coded bilingual modules with instant unit Quick Checks</span>
       </div>
       <div class="course-grid">${courseCardsHtml}</div>
 
@@ -491,7 +695,7 @@
             <p style="margin:0;color:var(--muted);font-size:0.92em;"><b>Verification:</b> ${fmt(curDay[3])}</p>
           </div>
           <button type="button" class="btn ${curDayDone ? "success" : "secondary"}" id="btn-toggle-sprint-day">
-            ${curDayDone ? "✓ Day Completed" : `Mark Day ${state.sprintDayIdx + 1} Done`}
+            ${curDayDone ? "✓ Day Completed" : `Mark Day ${state.sprintDayIdx + 1} Done (+30 XP)`}
           </button>
         </div>
       </div>
@@ -508,8 +712,14 @@
       }
       switchTab("ebook");
     };
-    document.getElementById("dash-start-quiz").onclick = () => { state.bankFlashMode = true; switchTab("bank"); };
+    document.getElementById("dash-power-drill").onclick = startPowerDrill;
     document.getElementById("dash-start-mock").onclick = () => switchTab("mock");
+    document.getElementById("mis-read").onclick = () => switchTab("ebook");
+    document.getElementById("mis-quiz").onclick = () => {
+      if (!m2Done && !state.bankPowerUids) startPowerDrill();
+      else switchTab("bank");
+    };
+    document.getElementById("mis-cards").onclick = () => switchTab("rapid");
 
     root.querySelectorAll("[data-open-ch]").forEach((card) => {
       card.onclick = () => {
@@ -526,8 +736,12 @@
 
     document.getElementById("btn-toggle-sprint-day").onclick = () => {
       const idx = state.sprintDayIdx;
-      if (state.completedDays.includes(idx)) state.completedDays = state.completedDays.filter((x) => x !== idx);
-      else state.completedDays.push(idx);
+      if (state.completedDays.includes(idx)) {
+        state.completedDays = state.completedDays.filter((x) => x !== idx);
+      } else {
+        state.completedDays.push(idx);
+        awardXp(30, `Day ${idx + 1} sprint complete`, "win");
+      }
       saveState();
       renderDashboard(root);
     };
@@ -603,6 +817,9 @@
     root.innerHTML = `
       <div class="filter-bar" style="max-width:1020px;margin:0 auto 14px;">
         <input type="search" id="eb-search" class="ctrl-input" placeholder="Find topic in book (Kuyili, Article 316, புணர்ச்சி, Piaget)..." value="${esc(state.ebookSearch)}">
+        <button type="button" class="btn ${state.blurRecall ? "" : "secondary"}" id="eb-blur-toggle" title="Blur bold key terms so your brain actively recalls them instead of skimming">
+          ${state.blurRecall ? "👁 Recall Blur: ON" : "👁 Recall Blur"}
+        </button>
         <button type="button" class="btn secondary" id="eb-step-toggle" title="Read one focused card at a time vs full scroll">
           ${state.ebookStepMode ? "Reading: Step Cards" : "Reading: Full Scroll"}
         </button>
@@ -618,6 +835,12 @@
     `;
 
     document.getElementById("mob-ch-toggle").onclick = () => { state.mobSidebarOpen = !state.mobSidebarOpen; renderEbook(root); };
+    document.getElementById("eb-blur-toggle").onclick = () => {
+      state.blurRecall = !state.blurRecall;
+      saveState();
+      renderEbook(root);
+      if (state.blurRecall) toast("Recall Blur ON: tap or hover blurred bold terms to test your memory!");
+    };
     document.getElementById("eb-step-toggle").onclick = () => {
       state.ebookStepMode = !state.ebookStepMode;
       state.ebookTopicStep = 0;
@@ -711,6 +934,51 @@
     </article>`;
   }
 
+  function getUnitCheckQuestions(chId, mod) {
+    const subj = chapterToPracticeSubject(chId);
+    const pool = DATA.questions.questions.filter((q) => q.subject === subj);
+    const src = pool.length ? pool : DATA.questions.questions;
+    const rawWords = `${mod.title} ${mod.points.map((p) => p.heading).join(" ")}`
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0B80-\u0BFF\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !["unit", "chapter", "social", "science", "study", "tamil", "english"].includes(w));
+    const keywords = [...new Set(rawWords)].slice(0, 12);
+    const scored = src.map((q, idx) => {
+      const hay = `${q.q_en} ${q.q_ta} ${q.source} ${q.exp}`.toLowerCase();
+      let score = state.bankAnswers[q.uid] ? 0 : 1;
+      keywords.forEach((kw) => { if (hay.includes(kw)) score += 3; });
+      return { q, score, idx };
+    });
+    scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+    return scored.slice(0, 2).map((s) => s.q);
+  }
+
+  function completeModuleAndAdvance(chId, modIdx, chaptersList, root) {
+    const k = `${chId}:${modIdx}`;
+    const already = state.completedModules.includes(k);
+    if (!already) {
+      state.completedModules.push(k);
+      ensureTodayStats();
+      state.dailyStats.units = (state.dailyStats.units || 0) + 1;
+      awardXp(25, "Unit completed", "win");
+    } else {
+      playChime("ok");
+    }
+    const chIdx = chaptersList.findIndex((c) => c.id === chId);
+    const curCh = chaptersList[chIdx];
+    if (curCh && modIdx + 1 < curCh.modules.length) {
+      state.ebookModIdx = modIdx + 1;
+    } else if (chIdx >= 0 && chIdx + 1 < chaptersList.length) {
+      state.ebookId = chaptersList[chIdx + 1].id;
+      state.ebookModIdx = 0;
+    }
+    state.ebookTopicStep = 0;
+    saveState();
+    renderEbook(root);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function renderStudyModuleBody(sec) {
     const ch = sec.chapterObj;
     const mod = ch.modules[state.ebookModIdx] || ch.modules[0];
@@ -730,37 +998,61 @@
       ? renderResponsiveTableHtml(ch.extra_table.headers, ch.extra_table.rows, ch.extra_table.caption)
       : "";
 
-    const totalSteps = mod.points.length + (mod.table || mod.mnemonic || extraHtml ? 1 : 0);
+    const hasExtras = Boolean(mod.table || mod.mnemonic || extraHtml);
+    const unitQs = getUnitCheckQuestions(ch.id, mod);
+    const totalContentSteps = mod.points.length + (hasExtras ? 1 : 0);
+    const totalSteps = totalContentSteps + (unitQs.length ? 1 : 0);
     if (state.ebookTopicStep >= totalSteps) state.ebookTopicStep = Math.max(0, totalSteps - 1);
+
+    const checkHtml = unitQs.length
+      ? `<div class="inline-check-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <b style="color:var(--primary);">⚡ Instant Unit Quick Check (${unitQs.length} Qs)</b>
+            <span style="font-size:12.5px;color:var(--muted);">Lock in what you just read (+5 XP per Q)</span>
+          </div>
+          ${unitQs.map((q) => renderStudyQuestionCard(q)).join("")}
+        </div>
+        <div class="flow-victory-banner">
+          <div>
+            <b>Ready for the next topic?</b>
+            <div style="font-size:13px;">Mark <b>${esc(mod.title)}</b> complete (${isDone ? "already completed" : "+25 XP"}) and advance smoothly.</div>
+          </div>
+          <button type="button" class="btn success" id="btn-complete-next">${isDone ? "Open Next Unit →" : "Complete & Start Next Unit → (+25 XP)"}</button>
+        </div>`
+      : "";
 
     let mainLessonHtml = "";
     if (state.ebookStepMode && totalSteps > 0) {
       setTopProgress(Math.round(((state.ebookTopicStep + 1) / totalSteps) * 100));
-      const dotsHtml = Array.from({ length: totalSteps }, (_, i) =>
-        `<button type="button" class="step-dot ${i === state.ebookTopicStep ? "active" : ""}" data-tstep="${i}">${i + 1}</button>`
-      ).join("");
+      const dotsHtml = Array.from({ length: totalSteps }, (_, i) => {
+        const isCheckDot = unitQs.length && i === totalSteps - 1;
+        return `<button type="button" class="step-dot ${i === state.ebookTopicStep ? "active" : ""}" data-tstep="${i}" title="${isCheckDot ? "Quick Check" : `Card ${i + 1}`}">${isCheckDot ? "⚡" : i + 1}</button>`;
+      }).join("");
 
-      const isFinalExtrasCard = state.ebookTopicStep >= mod.points.length;
-      const activeContent = isFinalExtrasCard
-        ? `${tblHtml}${mnemHtml}${extraHtml}`
-        : `<h3 class="point-heading">${fmt(mod.points[state.ebookTopicStep].heading)}</h3>${formatStudyBody(mod.points[state.ebookTopicStep].body)}`;
+      const isCheckStep = unitQs.length && state.ebookTopicStep === totalSteps - 1;
+      const isExtrasStep = hasExtras && state.ebookTopicStep === mod.points.length;
+      const activeContent = isCheckStep
+        ? checkHtml
+        : isExtrasStep
+          ? `${tblHtml}${mnemHtml}${extraHtml}`
+          : `<h3 class="point-heading">${fmt(mod.points[state.ebookTopicStep].heading)}</h3>${formatStudyBody(mod.points[state.ebookTopicStep].body)}`;
 
       mainLessonHtml = `
         ${state.ebookTopicStep === 0 ? `<div class="bilingual-grid">${summaryHtml}</div>${svgHtml}` : ""}
         <div class="topic-stepper">
-          <span style="font-size:13px;font-weight:700;color:var(--text-soft);">Card ${state.ebookTopicStep + 1} of ${totalSteps}</span>
+          <span style="font-size:13px;font-weight:700;color:var(--text-soft);">Step ${state.ebookTopicStep + 1} of ${totalSteps}${isCheckStep ? " • Quick Check" : ""}</span>
           <div class="step-dots">${dotsHtml}</div>
         </div>
-        <div class="point-card-active">${activeContent}</div>
+        <div class="${isCheckStep ? "" : "point-card-active"} ${state.blurRecall && !isCheckStep ? "blur-recall" : ""}">${activeContent}</div>
         <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:14px;">
-          <button type="button" class="btn secondary" id="btn-tstep-prev" ${state.ebookTopicStep === 0 ? "disabled" : ""}>← Previous Card</button>
-          <button type="button" class="btn" id="btn-tstep-next" ${state.ebookTopicStep >= totalSteps - 1 ? "disabled" : ""}>Next Card →</button>
+          <button type="button" class="btn secondary" id="btn-tstep-prev" ${state.ebookTopicStep === 0 ? "disabled" : ""}>← Previous Step</button>
+          <button type="button" class="btn" id="btn-tstep-next" ${state.ebookTopicStep >= totalSteps - 1 ? "disabled" : ""}>${state.ebookTopicStep === totalSteps - 2 && unitQs.length ? "Take Quick Check ⚡ →" : "Next Step →"}</button>
         </div>
       `;
     } else {
       setTopProgress(Math.round(((state.ebookModIdx + 1) / ch.modules.length) * 100));
       const ptsHtml = mod.points.map((p) => `<section class="point-section"><h3 class="point-heading">${fmt(p.heading)}</h3>${formatStudyBody(p.body)}</section>`).join("");
-      mainLessonHtml = `<div class="bilingual-grid">${summaryHtml}</div>${svgHtml}${ptsHtml}${tblHtml}${mnemHtml}${extraHtml}`;
+      mainLessonHtml = `<div class="${state.blurRecall ? "blur-recall" : ""}"><div class="bilingual-grid">${summaryHtml}</div>${svgHtml}${ptsHtml}${tblHtml}${mnemHtml}${extraHtml}</div>${checkHtml}`;
     }
 
     const subjName = chapterToPracticeSubject(ch.id);
@@ -798,16 +1090,32 @@
       state.ebookTopicStep++; saveState(); renderEbook(root); window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
+    root.querySelectorAll(".blur-recall b").forEach((el) => {
+      el.addEventListener("click", () => el.classList.toggle("revealed"));
+    });
+
+    document.getElementById("btn-complete-next")?.addEventListener("click", () => {
+      completeModuleAndAdvance(state.ebookId, state.ebookModIdx, DATA.chapters.chapters, root);
+    });
+
+    bindQuestionCardEvents(root, () => renderEbook(root));
+
     document.getElementById("btn-quiz-subject")?.addEventListener("click", (e) => {
       state.bankPool = "all"; state.bankSubject = e.currentTarget.dataset.subj;
-      state.bankBadge = "All"; state.bankFlashMode = true; state.bankFlashIdx = 0; state.bankWeakUids = null;
+      state.bankBadge = "All"; state.bankFlashMode = true; state.bankFlashIdx = 0; state.bankWeakUids = null; state.bankPowerUids = null;
       switchTab("bank");
     });
 
     document.getElementById("btn-toggle-mod-done")?.addEventListener("click", (e) => {
       const k = e.currentTarget.dataset.key;
-      if (state.completedModules.includes(k)) state.completedModules = state.completedModules.filter((x) => x !== k);
-      else state.completedModules.push(k);
+      if (state.completedModules.includes(k)) {
+        state.completedModules = state.completedModules.filter((x) => x !== k);
+      } else {
+        state.completedModules.push(k);
+        ensureTodayStats();
+        state.dailyStats.units = (state.dailyStats.units || 0) + 1;
+        awardXp(25, "Unit mastered", "win");
+      }
       saveState();
       renderEbook(root);
     });
@@ -828,6 +1136,9 @@
     if (Array.isArray(state.bankWeakUids)) {
       const wSet = new Set(state.bankWeakUids);
       list = list.filter((q) => wSet.has(q.uid));
+    } else if (Array.isArray(state.bankPowerUids)) {
+      const pSet = new Set(state.bankPowerUids);
+      list = list.filter((q) => pSet.has(q.uid));
     }
     if (state.bankPool !== "all") list = list.filter((q) => q.pool === state.bankPool);
     if (state.bankSubject !== "All") list = list.filter((q) => q.subject === state.bankSubject);
@@ -877,14 +1188,30 @@
     }
 
     const weakBanner = Array.isArray(state.bankWeakUids)
-      ? `<div class="alert ok" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      ? `<div class="alert ok" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <span><b>Weak-Queue Practice:</b> Solving ${filtered.length} logged mistakes. Answering right marks them Solved!</span>
           <button type="button" class="btn secondary" id="btn-exit-weak">Exit Queue</button>
         </div>`
-      : "";
+      : Array.isArray(state.bankPowerUids)
+        ? `<div class="session-banner">
+            <span><b>⚡ 10-Q Power Drill</b> • Stay sharp with balanced questions across subjects!</span>
+            <button type="button" class="btn secondary" id="btn-exit-power" style="padding:5px 11px;font-size:12.5px;">Back to Full Bank</button>
+          </div>`
+        : "";
+
+    const totalAnswered = Object.keys(state.bankAnswers).length;
+    const totalCorrect = Object.entries(state.bankAnswers).filter(([uid, ans]) => {
+      const qq = DATA.qByUid.get(uid);
+      return qq && isAnswerCorrect(qq, ans);
+    }).length;
+    const accPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
     root.innerHTML = `
       <div class="quiz-stage">
+        <div class="session-banner">
+          <span><b>${totalAnswered}</b> Solved${totalAnswered ? ` • Accuracy: <b>${accPct}%</b>` : ""}</span>
+          <span>${state.bankStreak >= 2 ? `🔥 <b>${state.bankStreak} Streak!</b>` : `Goal today: <b>${Math.min(10, state.dailyStats?.qSolved || 0)}/10 Qs</b>`}</span>
+        </div>
         <div class="card" style="padding:14px 16px;">
           <div class="filter-bar">
             <select id="bk-pool" class="ctrl-select-light" style="flex:1 1 220px;">${poolsOpts.join("")}</select>
@@ -903,6 +1230,7 @@
           </div>
           <div class="filter-bar" style="margin-bottom:0;">
             <input type="search" id="bk-search" class="ctrl-input" placeholder="Search questions or keywords..." value="${esc(state.bankSearch)}">
+            <button type="button" class="btn accent" id="bk-power-drill" style="padding:8px 12px;">⚡ Power 10</button>
             <button type="button" class="btn ${state.bankOnly === "bookmarks" ? "" : "secondary"}" id="bk-bm-only" style="padding:8px 12px;">★ Saved (${state.bookmarks.length})</button>
             <button type="button" class="btn secondary" id="bk-flash-toggle" style="padding:8px 12px;">${state.bankFlashMode ? "List View" : "1-Card Mode"}</button>
             <button type="button" class="btn secondary" id="bk-reset" style="padding:8px 12px;">Reset</button>
@@ -913,11 +1241,12 @@
       </div>
     `;
 
-    document.getElementById("bk-pool").onchange = (e) => { state.bankPool = e.target.value; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
-    document.getElementById("bk-subj").onchange = (e) => { state.bankSubject = e.target.value; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
-    document.getElementById("bk-badge").onchange = (e) => { state.bankBadge = e.target.value; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
+    document.getElementById("bk-pool").onchange = (e) => { state.bankPool = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
+    document.getElementById("bk-subj").onchange = (e) => { state.bankSubject = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
+    document.getElementById("bk-badge").onchange = (e) => { state.bankBadge = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
+    document.getElementById("bk-power-drill").onclick = startPowerDrill;
     document.getElementById("bk-bm-only").onclick = () => {
-      state.bankOnly = state.bankOnly === "bookmarks" ? "all" : "bookmarks"; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root);
+      state.bankOnly = state.bankOnly === "bookmarks" ? "all" : "bookmarks"; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root);
     };
     const bkS = document.getElementById("bk-search");
     bkS.oninput = () => {
@@ -928,9 +1257,10 @@
     document.getElementById("bk-flash-toggle").onclick = () => { state.bankFlashMode = !state.bankFlashMode; saveState(); renderBank(root); };
     document.getElementById("bk-reset").onclick = () => {
       state.bankPool = "all"; state.bankSubject = "All"; state.bankBadge = "All"; state.bankOnly = "all";
-      state.bankSearch = ""; state.bankPage = 1; state.bankFlashIdx = 0; state.bankWeakUids = null; saveState(); renderBank(root);
+      state.bankSearch = ""; state.bankPage = 1; state.bankFlashIdx = 0; state.bankWeakUids = null; state.bankPowerUids = null; saveState(); renderBank(root);
     };
     document.getElementById("btn-exit-weak")?.addEventListener("click", () => { state.bankWeakUids = null; saveState(); renderBank(root); });
+    document.getElementById("btn-exit-power")?.addEventListener("click", () => { state.bankPowerUids = null; saveState(); renderBank(root); });
     document.getElementById("fc-prev")?.addEventListener("click", () => { if (state.bankFlashIdx > 0) { state.bankFlashIdx--; saveState(); renderBank(root); } });
     document.getElementById("fc-next")?.addEventListener("click", () => { if (state.bankFlashIdx < filtered.length - 1) { state.bankFlashIdx++; saveState(); renderBank(root); } });
     root.querySelectorAll("[data-page]").forEach((b) => {
@@ -975,8 +1305,9 @@
 
     const expHtml = picked
       ? `<div class="exp-box">
-          <b>Answer: ${esc(q.ans)}</b> — ${fmt(q.exp)}
+          <b>${isAnswerCorrect(q, picked) ? "✓ Spot On!" : `Answer: ${esc(q.ans)}`}</b> — ${fmt(q.exp)}
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            ${state.tab === "bank" && state.bankFlashMode ? `<button type="button" class="btn btn-exp-next" style="font-size:12.5px;padding:6px 13px;">Next Question →</button>` : ""}
             <button type="button" class="btn secondary btn-log-err" data-q="${q.uid}" style="font-size:12.5px;padding:6px 11px;">+ Save to Error Log</button>
             <button type="button" class="btn secondary btn-clear-q" data-q="${q.uid}" style="font-size:12.5px;padding:6px 11px;">Reset Q</button>
           </div>
@@ -1009,8 +1340,19 @@
         const firstTry = !state.bankAnswers[uid];
         state.bankAnswers[uid] = opt;
         if (q && firstTry) {
-          if (isAnswerCorrect(q, opt)) state.bankStreak = (state.bankStreak || 0) + 1;
-          else state.bankStreak = 0;
+          ensureTodayStats();
+          state.dailyStats.qSolved = (state.dailyStats.qSolved || 0) + 1;
+          if (isAnswerCorrect(q, opt)) {
+            state.bankStreak = (state.bankStreak || 0) + 1;
+            if (state.bankStreak > 0 && state.bankStreak % 5 === 0) {
+              awardXp(15, `🔥 ${state.bankStreak} streak`, "win");
+            } else {
+              awardXp(5, "", "ok");
+            }
+          } else {
+            state.bankStreak = 0;
+            playChime("bad");
+          }
         }
         if (q && Array.isArray(state.bankWeakUids) && isAnswerCorrect(q, opt)) {
           const item = state.errorLog.find((e) => e.uid === uid && !String(e.resolved).toLowerCase().startsWith("yes"));
@@ -1020,6 +1362,7 @@
         rerender();
       };
     });
+    container.querySelectorAll(".btn-exp-next").forEach((b) => { b.onclick = () => document.getElementById("fc-next")?.click(); });
     container.querySelectorAll(".btn-clear-q").forEach((b) => { b.onclick = () => { delete state.bankAnswers[b.dataset.q]; saveState(); rerender(); }; });
     container.querySelectorAll(".btn-bm").forEach((b) => {
       b.onclick = () => {
@@ -1315,10 +1658,18 @@
       const isMastered = state.rapidMastered.includes(cardUid);
       const backHtml = row.slice(1).map((col, idx) => `<div style="margin-bottom:8px;"><b>${fmt(cur.headers[idx + 1] || "")}:</b> ${fmt(col)}</div>`).join("");
 
+      const masteredInSec = cur.rows.filter((r) => state.rapidMastered.includes(`${cur.id}:${r[0].slice(0, 28)}`)).length;
+      const deckDoneBanner = masteredInSec === cur.rows.length && state.rapidIdx < secs.length - 1
+        ? `<div class="flow-victory-banner">
+            <div><b>🎉 Deck Mastered (${masteredInSec}/${cur.rows.length})!</b> Ready for the next flash card deck?</div>
+            <button type="button" class="btn success" id="rc-next-deck">Start Next Deck →</button>
+          </div>`
+        : "";
+
       bodyHtml = `
         <div class="flashcard-wrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--muted);font-size:13.5px;">
-            <span><b>${esc(cur.title)}</b> • Card ${state.rapidCardIdx + 1} / ${rows.length}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--muted);font-size:13.5px;flex-wrap:wrap;gap:6px;">
+            <span><b>${esc(cur.title)}</b> • Card ${state.rapidCardIdx + 1} / ${rows.length} (Mastered: ${masteredInSec}/${cur.rows.length})</span>
             <span>${isMastered ? "✓ Mastered" : "Tap card or Space to flip"}</span>
           </div>
           <div class="flashcard ${state.rapidCardFlipped ? "flipped" : ""}" id="rapid-card-box">
@@ -1329,10 +1680,11 @@
             <button type="button" class="btn secondary" id="rc-prev" ${state.rapidCardIdx === 0 ? "disabled" : ""}>← Prev</button>
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn secondary" id="rc-flip">Flip Card</button>
-              <button type="button" class="btn ${isMastered ? "success" : ""}" id="rc-got-it">${isMastered ? "✓ Mastered" : "Got It ✓ & Next"}</button>
+              <button type="button" class="btn ${isMastered ? "success" : ""}" id="rc-got-it">${isMastered ? "✓ Mastered" : "Got It ✓ & Next (+10 XP)"}</button>
             </div>
             <button type="button" class="btn secondary" id="rc-next" ${state.rapidCardIdx >= rows.length - 1 ? "disabled" : ""}>Next →</button>
           </div>
+          ${deckDoneBanner}
         </div>
       `;
     } else {
@@ -1371,11 +1723,26 @@
     document.getElementById("rc-got-it")?.addEventListener("click", () => {
       const row = rows[state.rapidCardIdx];
       const cardUid = `${cur.id}:${row[0].slice(0, 28)}`;
-      if (!state.rapidMastered.includes(cardUid)) state.rapidMastered.push(cardUid);
+      if (!state.rapidMastered.includes(cardUid)) {
+        state.rapidMastered.push(cardUid);
+        ensureTodayStats();
+        state.dailyStats.cards = (state.dailyStats.cards || 0) + 1;
+        awardXp(10, "", "ok");
+      }
       if (state.rapidCardIdx < rows.length - 1) state.rapidCardIdx++;
       state.rapidCardFlipped = false;
       saveState();
       renderRapid(root);
+    });
+    document.getElementById("rc-next-deck")?.addEventListener("click", () => {
+      if (state.rapidIdx < secs.length - 1) {
+        state.rapidIdx++;
+        state.rapidCardIdx = 0;
+        state.rapidCardFlipped = false;
+        state.rapidSearch = "";
+        saveState();
+        renderRapid(root);
+      }
     });
   }
 
