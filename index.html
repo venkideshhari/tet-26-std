@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>TNTET 2026 Paper II – Social Science Interactive E-Book &amp; Mock Portal</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">TNTET 2026</span>
+        <div>
+          <div class="brand-title">Paper II • Social Science Study Hub</div>
+          <div class="brand-sub">Bilingual TA/EN E-Book • 1,663 Audited Qs • Tentative: 20 Dec 2026 FN (As of 04 Dec 2026)</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="seg-group" title="Font Size">
+          <button type="button" class="btn-sm" data-font="sm">A-</button>
+          <button type="button" class="btn-sm active" data-font="md">A</button>
+          <button type="button" class="btn-sm" data-font="lg">A+</button>
+        </div>
+        <select id="theme-select" class="ctrl-select" aria-label="Theme">
+          <option value="light">Light Paper</option>
+          <option value="sepia">Sepia Study</option>
+          <option value="dark">Dark Night</option>
+        </select>
+        <button type="button" id="btn-export-progress" class="btn-sm" title="Download backup JSON">Export Log</button>
+        <label class="btn-sm btn-upload" title="Restore backup JSON">
+          Import <input type="file" id="input-import-progress" accept="application/json" hidden>
+        </label>
+      </div>
+    </div>
+    <nav class="navtabs" id="main-nav" aria-label="Main Sections">
+      <button type="button" class="navtab active" data-tab="dashboard">Dashboard &amp; Plan</button>
+      <button type="button" class="navtab" data-tab="ebook">E-Book Reader</button>
+      <button type="button" class="navtab" data-tab="bank">Question Bank <span class="pill-count">1,663</span></button>
+      <button type="button" class="navtab" data-tab="mock">Timed Mock Exam</button>
+      <button type="button" class="navtab" data-tab="rapid">Rapid Revision</button>
+      <button type="button" class="navtab" data-tab="tracker">Error Log &amp; Scores</button>
+    </nav>
+  </header>
+
+  <main id="app-root" class="container">
+    <div class="loading-box">Loading verified TNTET 2026 handbook &amp; question pool...</div>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
