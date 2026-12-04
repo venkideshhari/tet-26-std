@@ -20,6 +20,7 @@
     focusMode: false,
     mobSidebarOpen: false,
     hideWelcomePopup: false,
+    tourCompleted: false,
     xp: 0,
     dailyGoalMins: 30,
     soundOn: true,
@@ -109,8 +110,93 @@
     modal.classList.remove("hidden");
   }
 
-  function closeWelcomeModal() {
+  function closeWelcomeModal(openFirstGuide = false) {
     document.getElementById("welcome-modal")?.classList.add("hidden");
+    if (openFirstGuide && !state.tourCompleted && !state.activeExam && state.tab === "dashboard") {
+      openGuideModal();
+    }
+  }
+
+  let tourStepIdx = 0;
+  const TOUR_STEPS = [
+    {
+      sel: () => (window.innerWidth <= 900 ? '.mobile-dock [data-tab="ebook"]' : '#main-nav [data-tab="ebook"]'),
+      title: "📖 Step 1: Learn Book (47 Bite-Sized Units)",
+      desc: "Study 8 subjects step by step. Turn ON '👁 Recall Blur' so bold words hide until tapped, and finish each unit with its built-in ⚡ 2-Q Quick Check!",
+    },
+    {
+      sel: () => (window.innerWidth <= 900 ? '.mobile-dock [data-tab="bank"]' : '#main-nav [data-tab="bank"]'),
+      title: "⚡ Step 2: Practice & 10-Q Power Drill",
+      desc: "Solve 1,663 verified Qs 1 card at a time (use keys 1–4 on laptop), filter by 2019 / 2023 / 2026 papers, or hit ⚡ Power 10 whenever drowsiness hits!",
+    },
+    {
+      sel: () => (window.innerWidth <= 900 ? '.mobile-dock [data-tab="rapid"]' : '#main-nav [data-tab="rapid"]'),
+      title: "🗂️ Step 3: Flash Cards, Mocks & Error Log",
+      desc: "Flip 211 rapid cards (+10 XP each), take 6 timed 150-Q Mocks with 'Mark as Guess', and re-attempt tricky mistakes saved inside Error Log.",
+    },
+    {
+      sel: () => "#btn-display-settings",
+      title: "🎨 Step 4: Eye Comfort (Aa) & Backup",
+      desc: "Tap Aa top-right anytime for Night / Sepia / Mint / Ivory themes, font sizes, EN / தமிழ் filter, sound chimes, Focus Mode (F), or Export Backup!",
+    },
+  ];
+
+  function openGuideModal() {
+    closeWelcomeModal(false);
+    closePopover();
+    document.getElementById("guide-modal")?.classList.remove("hidden");
+  }
+
+  function closeGuideModal(markCompleted = false) {
+    document.getElementById("guide-modal")?.classList.add("hidden");
+    if (markCompleted && !state.tourCompleted) {
+      state.tourCompleted = true;
+      saveState();
+      if (state.tab === "dashboard") renderDashboard(document.getElementById("app-root"));
+    }
+  }
+
+  function clearTourHighlight() {
+    document.querySelectorAll(".tour-highlight").forEach((el) => el.classList.remove("tour-highlight"));
+  }
+
+  function endGuidedTour(markDone = true) {
+    clearTourHighlight();
+    document.getElementById("tour-bubble")?.classList.add("hidden");
+    if (markDone) {
+      state.tourCompleted = true;
+      saveState();
+      if (state.tab === "dashboard") renderDashboard(document.getElementById("app-root"));
+      playChime("win");
+      toast("You're all set! Pick your first unit and stay in your flow.");
+    }
+  }
+
+  function startGuidedTour(idx = 0) {
+    closeGuideModal(false);
+    closeWelcomeModal(false);
+    closePopover();
+    if (idx >= TOUR_STEPS.length) {
+      endGuidedTour(true);
+      return;
+    }
+    tourStepIdx = Math.max(0, idx);
+    clearTourHighlight();
+
+    const step = TOUR_STEPS[tourStepIdx];
+    const target = document.querySelector(step.sel());
+    if (target) {
+      target.classList.add("tour-highlight");
+      target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+    document.getElementById("tour-step-badge").textContent = `Step ${tourStepIdx + 1} of ${TOUR_STEPS.length}`;
+    document.getElementById("tour-title").textContent = step.title;
+    document.getElementById("tour-desc").textContent = step.desc;
+    const prevBtn = document.getElementById("tour-prev-btn");
+    const nextBtn = document.getElementById("tour-next-btn");
+    if (prevBtn) prevBtn.disabled = tourStepIdx === 0;
+    if (nextBtn) nextBtn.textContent = tourStepIdx === TOUR_STEPS.length - 1 ? "Finish & Study 🎉" : "Next →";
+    document.getElementById("tour-bubble")?.classList.remove("hidden");
   }
 
   function todayKey(offsetDays = 0) {
@@ -450,6 +536,7 @@
       closePopover();
       openWelcomeModal(true);
     };
+    document.getElementById("pop-open-tour")?.addEventListener("click", openGuideModal);
     document.getElementById("pop-open-guide").onclick = () => {
       state.ebookId = "ch1_pattern";
       switchTab("ebook");
@@ -458,11 +545,12 @@
     document.getElementById("pop-import").onclick = () => document.getElementById("input-import-progress").click();
 
     const wModal = document.getElementById("welcome-modal");
-    document.getElementById("pep-close-x")?.addEventListener("click", closeWelcomeModal);
-    wModal?.addEventListener("click", (e) => { if (e.target === wModal) closeWelcomeModal(); });
+    document.getElementById("pep-close-x")?.addEventListener("click", () => closeWelcomeModal(true));
+    wModal?.addEventListener("click", (e) => { if (e.target === wModal) closeWelcomeModal(true); });
     document.getElementById("pep-next-quote")?.addEventListener("click", () => { playChime("ok"); openWelcomeModal(true); });
+    document.getElementById("pep-open-guide")?.addEventListener("click", openGuideModal);
     document.getElementById("pep-start-read")?.addEventListener("click", () => {
-      closeWelcomeModal();
+      closeWelcomeModal(false);
       playChime("ok");
       if (!["ch3_cdp", "ch4_tamil", "ch5_english", "ch6a_history", "ch6b_geography", "ch6c_civics", "ch6d_economics", "ch6e_pedagogy"].includes(state.ebookId)) {
         state.ebookId = "ch3_cdp";
@@ -470,7 +558,7 @@
       switchTab("ebook");
     });
     document.getElementById("pep-wakeup-quiz")?.addEventListener("click", () => {
-      closeWelcomeModal();
+      closeWelcomeModal(false);
       playChime("ok");
       startPowerDrill(5);
     });
@@ -479,6 +567,15 @@
       saveState();
       toast(state.hideWelcomePopup ? "Startup popup paused (reopen anytime from Aa -> Pep Talk)." : "Startup pep-talk re-enabled!");
     });
+
+    const gModal = document.getElementById("guide-modal");
+    document.getElementById("guide-close-x")?.addEventListener("click", () => closeGuideModal(true));
+    document.getElementById("btn-close-guide-ok")?.addEventListener("click", () => closeGuideModal(true));
+    gModal?.addEventListener("click", (e) => { if (e.target === gModal) closeGuideModal(true); });
+    document.getElementById("btn-start-tour")?.addEventListener("click", () => startGuidedTour(0));
+    document.getElementById("tour-prev-btn")?.addEventListener("click", () => startGuidedTour(tourStepIdx - 1));
+    document.getElementById("tour-next-btn")?.addEventListener("click", () => startGuidedTour(tourStepIdx + 1));
+    document.getElementById("tour-skip-btn")?.addEventListener("click", () => endGuidedTour(true));
 
     const toggleFocus = () => {
       state.focusMode = !state.focusMode;
@@ -514,7 +611,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeWelcomeModal(); closePopover(); return; }
+      if (e.key === "Escape") { closeWelcomeModal(false); closeGuideModal(false); endGuidedTour(false); closePopover(); return; }
       const tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "f" || e.key === "F") toggleFocus();
@@ -701,6 +798,7 @@
             <button type="button" class="btn" id="dash-resume-book">Continue Learning →</button>
             <button type="button" class="btn accent" id="dash-power-drill">⚡ 10-Q Power Drill</button>
             <button type="button" class="btn secondary" id="dash-start-mock">${state.activeExam ? "Resume Mock" : "150-Q Mock Test"}</button>
+            <button type="button" class="btn secondary" id="dash-open-guide" title="See everything inside & 4-step walkthrough">❓ Guide</button>
           </div>
         </div>
         <div class="hero-ring-card">
@@ -718,6 +816,18 @@
           <div style="font-size:12px;color:var(--muted);margin-top:4px;"><b>${doneMods}/${totalMods}</b> Units • <b>${practicedCount}</b> Qs • <b>${doneMocks}/6</b> Mocks</div>
         </div>
       </section>
+
+      ${!state.tourCompleted ? `<div class="onboarding-strip">
+        <div style="flex:1;min-width:220px;">
+          <b>🧭 First time visiting, Nivetha?</b>
+          <div style="font-size:13px;color:var(--text-soft);">Take 30 seconds to see what's inside (Learn Book, Recall Blur, 1,663 PYQs, 6 Mocks, Flash Cards &amp; Night Mode).</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn secondary" id="onb-open-guide" style="padding:7px 13px;font-size:13px;">❓ Visual Guide</button>
+          <button type="button" class="btn" id="onb-start-tour" style="padding:7px 13px;font-size:13px;">🚀 4-Step Tour →</button>
+          <button type="button" class="btn secondary" id="onb-dismiss" style="padding:7px 11px;font-size:12.5px;">Dismiss</button>
+        </div>
+      </div>` : ""}
 
       <section class="mission-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -791,6 +901,14 @@
     };
     document.getElementById("dash-power-drill").onclick = () => startPowerDrill(10);
     document.getElementById("dash-start-mock").onclick = () => switchTab("mock");
+    document.getElementById("dash-open-guide").onclick = openGuideModal;
+    document.getElementById("onb-open-guide")?.addEventListener("click", openGuideModal);
+    document.getElementById("onb-start-tour")?.addEventListener("click", () => startGuidedTour(0));
+    document.getElementById("onb-dismiss")?.addEventListener("click", () => {
+      state.tourCompleted = true;
+      saveState();
+      renderDashboard(root);
+    });
     document.getElementById("mis-read").onclick = () => switchTab("ebook");
     document.getElementById("mis-quiz").onclick = () => {
       if (!m2Done && !state.bankPowerUids) startPowerDrill(10);
@@ -1884,7 +2002,7 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
           <h2 style="margin:0;">8-Column Practical Error Log (${state.errorLog.length})</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="err-status-filter" class="ctrl-select-light">
@@ -1895,6 +2013,7 @@
             ${weakWithUid.length ? `<button type="button" class="btn accent" id="err-quiz-btn">Re-Attempt ${weakWithUid.length} Open Errors</button>` : ""}
           </div>
         </div>
+        <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Tip: Tap <b>+ Save to Error Log</b> below any Practice or Quick Check answer to automatically log tricky questions for re-attempting here.</p>
         <details style="margin-bottom:14px;background:var(--surface-2);padding:10px 14px;border-radius:12px;">
           <summary style="cursor:pointer;font-weight:700;">+ Add Mistake Row Manually (from OMR / PDF)</summary>
           <div class="filter-bar" style="margin-top:10px;margin-bottom:0;">

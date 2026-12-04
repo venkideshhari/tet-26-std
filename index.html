@@ -114,6 +114,7 @@
         <div class="pop-label">Extras, Blueprint &amp; Backup</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn-outline" id="pop-open-pep">☕ Pep Talk</button>
+          <button type="button" class="btn-outline" id="pop-open-tour">❓ How to Use &amp; Tour</button>
           <button type="button" class="btn-outline" id="pop-open-guide">Exam Blueprint &amp; Sources</button>
           <button type="button" class="btn-outline" id="pop-export">Export Backup</button>
           <button type="button" class="btn-outline" id="pop-import">Restore</button>
@@ -174,12 +175,73 @@
         <button type="button" class="btn accent" id="pep-wakeup-quiz">⚡ 5-Q Brain Wakeup</button>
       </div>
       <div class="pep-foot">
-        <button type="button" class="pep-link" id="pep-next-quote">🎲 Another Joke</button>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="pep-link" id="pep-next-quote">🎲 Another Joke</button>
+          <button type="button" class="pep-link" id="pep-open-guide">❓ How to Use Site</button>
+        </div>
         <label class="pep-mute-lbl">
           <input type="checkbox" id="pep-mute-startup">
           <span>Pause popup at startup</span>
         </label>
       </div>
+    </div>
+  </div>
+
+  <!-- 1-Minute Visual Feature Guide Modal -->
+  <div id="guide-modal" class="pep-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="pep-modal guide-modal">
+      <div class="pep-head">
+        <span class="pep-badge">🧭 First-Time Quick Guide</span>
+        <button type="button" class="pep-close" id="guide-close-x" aria-label="Close guide">×</button>
+      </div>
+      <div class="pep-hello" id="guide-modal-title">Everything Inside TNTET Studio</div>
+      <p style="margin:0 0 14px;font-size:0.93em;color:var(--text-soft);">
+        Your complete offline-ready TNTET Paper II Social Science workspace — designed so you can read, test, and revise without eye strain:
+      </p>
+      <div class="guide-grid">
+        <div class="guide-tile">
+          <div class="guide-tile-title">📖 Learn Book (47 Units)</div>
+          <p>Read 8 subjects in bite-sized <b>Step Cards</b>. Tap <b>👁 Recall Blur</b> to hide key names/dates while testing memory, then finish every unit with its built-in <b>⚡ 2-Q Quick Check</b>.</p>
+        </div>
+        <div class="guide-tile">
+          <div class="guide-tile-title">❓ Practice (1,663 Verified Qs)</div>
+          <p>Solve 2019 Final, Feb 2023 &amp; 2026 Qs 1 card at a time (use keys <code>1–4</code> on laptop). Feeling sleepy? Tap <b>⚡ Power 10</b> for a mixed drill!</p>
+        </div>
+        <div class="guide-tile">
+          <div class="guide-tile-title">⏱️ Timed Mocks (6 × 150 Qs)</div>
+          <p>Full 180-minute CBT exam timer. Use <b>Mark as Guess</b> on uncertain answers so your scorecard separates <b>Sure Marks vs Lucky Guesses</b>.</p>
+        </div>
+        <div class="guide-tile">
+          <div class="guide-tile-title">🗂️ Flash Cards (211 Rapid Facts)</div>
+          <p>Tap cards (or <code>Space</code>) to flip History dates, Constitutional Articles &amp; Tamil/Pedagogy pairs. Hit <b>Got It ✓</b> for <b>+10 XP</b>.</p>
+        </div>
+        <div class="guide-tile">
+          <div class="guide-tile-title">✍️ Error Log &amp; 17-Day Sprint</div>
+          <p>Save tough questions via <b>+ Save to Error Log</b> and click <b>Re-Attempt Open Errors</b> later to convert weak areas into marks.</p>
+        </div>
+        <div class="guide-tile">
+          <div class="guide-tile-title">🎨 Eye Comfort (Aa) &amp; Backup</div>
+          <p>Tap <b>Aa</b> top-right anytime for <b>Ivory / Sepia / Sage / Night</b> palettes, font sizes, <b>EN / தமிழ்</b> switch, <b>Focus (F)</b>, &amp; JSON backup.</p>
+        </div>
+      </div>
+      <div class="pep-actions" style="margin-top:16px;">
+        <button type="button" class="btn" id="btn-start-tour">🚀 Start 4-Step Live Tour →</button>
+        <button type="button" class="btn secondary" id="btn-close-guide-ok">Got It, Let Me Study ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-Step Interactive Spotlight Walkthrough Bubble -->
+  <div id="tour-bubble" class="tour-bubble hidden" role="dialog" aria-label="Interactive Site Walkthrough">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span class="badge badge-tentative" id="tour-step-badge">Step 1 of 4</span>
+      <button type="button" class="pep-link" id="tour-skip-btn">Skip Tour ×</button>
+    </div>
+    <h3 id="tour-title" style="margin:0 0 6px;font-size:1.08em;"></h3>
+    <p id="tour-desc" style="margin:0 0 12px;font-size:0.92em;color:var(--text-soft);line-height:1.55;"></p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <button type="button" class="btn secondary" id="tour-prev-btn" style="padding:6px 12px;font-size:13px;">← Back</button>
+      <button type="button" class="btn" id="tour-next-btn" style="padding:7px 15px;font-size:13px;">Next →</button>
     </div>
   </div>
 
