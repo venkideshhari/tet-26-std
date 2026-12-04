@@ -111,8 +111,9 @@
       </div>
 
       <div class="pop-section" style="border-bottom:none;padding-bottom:0;">
-        <div class="pop-label">Exam Guide &amp; Progress Backup</div>
+        <div class="pop-label">Extras, Blueprint &amp; Backup</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" id="pop-open-pep">☕ Pep Talk</button>
           <button type="button" class="btn-outline" id="pop-open-guide">Exam Blueprint &amp; Sources</button>
           <button type="button" class="btn-outline" id="pop-export">Export Backup</button>
           <button type="button" class="btn-outline" id="pop-import">Restore</button>
@@ -156,6 +157,31 @@
       <span>Errors</span>
     </button>
   </nav>
+
+  <div id="welcome-modal" class="pep-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pep-greeting">
+    <div class="pep-modal">
+      <div class="pep-head">
+        <span class="pep-badge" id="pep-days-badge">⏳ Exam Mode ON</span>
+        <button type="button" class="pep-close" id="pep-close-x" aria-label="Close popup">×</button>
+      </div>
+      <div class="pep-hello" id="pep-greeting">👋 Hello Nivetha!</div>
+      <div class="pep-quote-box">
+        <div class="pep-quote-text" id="pep-quote-text"></div>
+        <div class="pep-quote-meta" id="pep-quote-meta"></div>
+      </div>
+      <div class="pep-actions">
+        <button type="button" class="btn" id="pep-start-read">🔥 No Sleep! Continue Reading →</button>
+        <button type="button" class="btn accent" id="pep-wakeup-quiz">⚡ 5-Q Brain Wakeup</button>
+      </div>
+      <div class="pep-foot">
+        <button type="button" class="pep-link" id="pep-next-quote">🎲 Another Joke</button>
+        <label class="pep-mute-lbl">
+          <input type="checkbox" id="pep-mute-startup">
+          <span>Pause popup at startup</span>
+        </label>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <input type="file" id="input-import-progress" accept="application/json" hidden>

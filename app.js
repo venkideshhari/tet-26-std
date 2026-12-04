@@ -19,6 +19,7 @@
     langMode: "bilingual",
     focusMode: false,
     mobSidebarOpen: false,
+    hideWelcomePopup: false,
     xp: 0,
     dailyGoalMins: 30,
     soundOn: true,
@@ -67,6 +68,50 @@
   let pomoSecs = 25 * 60;
   let pomoHandle = null;
   let audioCtx = null;
+  let lastPepIdx = -1;
+
+  const PEP_QUOTES = [
+    { tag: "☕ Coffee Wake-Up • Style A", text: "Dei **Nivetha**, sleep mode **OFF** pannu, Teacher mode **ON** pannu! Reels paaka pogadha — oru unit mudichittu po! 📚" },
+    { tag: "📰 Breaking News • Style A", text: "**Breaking News:** **Nivetha** has opened the study website! Rumour has it she isn't leaving until she grabs **+50 XP** today. Prove it true! 🏆" },
+    { tag: "📱 Scroll Check • Style A", text: "Phone-a summa scroll pannina TNTET pass aaguma **Nivetha**? Dec 20 pakkathula vandhuduchu — just **1 Step Card** right now, easy-aa mudiyum! 🚀" },
+    { tag: "🎬 Pillow vs Exam • Style B", text: "**Your Pillow:** *'Vaa konjam thoongalam…'* | **TRB Exam Date:** *'Nivetha, Dec 20 ready-aa?'* — Winner gets the Govt Posting! 🎯" },
+    { tag: "🏛️ Exam Hall Alert • Style B", text: "Exam hall-la *'Idhu engayo padicha maari irukke!'* nu muzhikama irukka, ippo just **10 minutes** padichidu **Nivetha**! 😎" },
+    { tag: "🔥 Mass Punch • Style B", text: "Oru vaatti decide pannitta (**TNTET 2026 Clear** pannanum-nu), apram thookkam vara koodadhu **Nivetha**! Start with 1 Quick Check! 💪" },
+    { tag: "⚡ Instant Energy • Style A", text: "Coffee kudichacha **Nivetha**? Illa-na paravala — **5-Q Brain Wakeup** potta coffee vida fast-aa thookkam odi pogum! ☕" },
+    { tag: "👀 Reality Roast • Style B", text: "Neighbor aunty *'Exam enna aachu?'* nu kekkuradhukku munnadi, **Nivetha** ippo **1 Unit + 10 MCQs** lock pannanum. Vaanga start pannalam! 🎯" },
+    { tag: "🚫 Sleep Ban • Style A", text: "Dear Sleep, today **Nivetha** is busy collecting **XP** and finishing Social Science. Please come back AFTER **9 PM**! 😴" },
+    { tag: "🎓 Choice Check • Style A", text: "Half-hour Instagram = **0 marks**. Half-hour **TNTET Studio** = **+1 Unit & +50 XP**! Choice is yours, **Future Teacher Nivetha**! ✨" },
+    { tag: "😉 Friendly Warning • Style A", text: "Warning for **Nivetha**: Leaving this site before finishing **1 topic** may cause unexpected guilt while watching YouTube Shorts! Try 2 minutes! 🌟" },
+    { tag: "🏆 Final Push • Style B", text: "150 marks ore naal-la varadhu **Nivetha** — aana **today's 1 Unit** andha Government Teacher order-ukku first step! Let's conquer the next card! 🔥" },
+  ];
+
+  function openWelcomeModal(force = false) {
+    const modal = document.getElementById("welcome-modal");
+    if (!modal || !DATA.chapters) return;
+    if (!force && (state.hideWelcomePopup || state.activeExam || sessionStorage.getItem("tntet_pep_shown"))) return;
+    sessionStorage.setItem("tntet_pep_shown", "1");
+
+    let idx = Math.floor(Math.random() * PEP_QUOTES.length);
+    if (PEP_QUOTES.length > 1 && idx === lastPepIdx) idx = (idx + 1) % PEP_QUOTES.length;
+    lastPepIdx = idx;
+    const item = PEP_QUOTES[idx];
+
+    const daysLeft = Math.max(0, Math.ceil((new Date("2026-12-20T09:30:00").getTime() - Date.now()) / 86400000));
+    const curCh = DATA.chapters.chapters.find((c) => c.id === state.ebookId) || DATA.chapters.chapters[0];
+    const curMod = curCh.modules[state.ebookModIdx] || curCh.modules[0];
+
+    document.getElementById("pep-days-badge").textContent = `⏳ ${daysLeft} Days Left • ★ ${state.xp || 0} XP`;
+    document.getElementById("pep-greeting").textContent = "👋 Hello Nivetha!";
+    document.getElementById("pep-quote-text").innerHTML = fmt(item.text);
+    document.getElementById("pep-quote-meta").textContent = `${item.tag} • Up next: ${curCh.chapter} — ${curMod.title}`;
+    const muteBox = document.getElementById("pep-mute-startup");
+    if (muteBox) muteBox.checked = Boolean(state.hideWelcomePopup);
+    modal.classList.remove("hidden");
+  }
+
+  function closeWelcomeModal() {
+    document.getElementById("welcome-modal")?.classList.add("hidden");
+  }
 
   function todayKey(offsetDays = 0) {
     const d = new Date(Date.now() + offsetDays * 86400000);
@@ -299,6 +344,7 @@
       questions.questions.forEach((q) => DATA.qByUid.set(q.uid, q));
       seedExamplesIfNeeded();
       render();
+      openWelcomeModal(false);
     } catch (err) {
       document.getElementById("app-root").innerHTML = `<div class="card"><h2>Could not load study files</h2>
         <p>Open via GitHub Pages URL or run <code>python -m http.server</code> in this directory.</p>
@@ -400,12 +446,39 @@
       });
     });
 
+    document.getElementById("pop-open-pep").onclick = () => {
+      closePopover();
+      openWelcomeModal(true);
+    };
     document.getElementById("pop-open-guide").onclick = () => {
       state.ebookId = "ch1_pattern";
       switchTab("ebook");
     };
     document.getElementById("pop-export").onclick = exportProgressBackup;
     document.getElementById("pop-import").onclick = () => document.getElementById("input-import-progress").click();
+
+    const wModal = document.getElementById("welcome-modal");
+    document.getElementById("pep-close-x")?.addEventListener("click", closeWelcomeModal);
+    wModal?.addEventListener("click", (e) => { if (e.target === wModal) closeWelcomeModal(); });
+    document.getElementById("pep-next-quote")?.addEventListener("click", () => { playChime("ok"); openWelcomeModal(true); });
+    document.getElementById("pep-start-read")?.addEventListener("click", () => {
+      closeWelcomeModal();
+      playChime("ok");
+      if (!["ch3_cdp", "ch4_tamil", "ch5_english", "ch6a_history", "ch6b_geography", "ch6c_civics", "ch6d_economics", "ch6e_pedagogy"].includes(state.ebookId)) {
+        state.ebookId = "ch3_cdp";
+      }
+      switchTab("ebook");
+    });
+    document.getElementById("pep-wakeup-quiz")?.addEventListener("click", () => {
+      closeWelcomeModal();
+      playChime("ok");
+      startPowerDrill(5);
+    });
+    document.getElementById("pep-mute-startup")?.addEventListener("change", (e) => {
+      state.hideWelcomePopup = Boolean(e.target.checked);
+      saveState();
+      toast(state.hideWelcomePopup ? "Startup popup paused (reopen anytime from Aa -> Pep Talk)." : "Startup pep-talk re-enabled!");
+    });
 
     const toggleFocus = () => {
       state.focusMode = !state.focusMode;
@@ -441,6 +514,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeWelcomeModal(); closePopover(); return; }
       const tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "f" || e.key === "F") toggleFocus();
@@ -514,12 +588,15 @@
     { icon: "🧭", cls: "subj-7" },
   ];
 
-  function startPowerDrill() {
+  function startPowerDrill(targetCount = 10) {
+    const count = Number(targetCount) || 10;
     const all = DATA.questions.questions;
-    const subjects = ["CDP", "Tamil", "English", "History", "Geography", "Civics", "Economics", "SS Pedagogy"];
+    const subjects = ["CDP", "Tamil", "English", "History", "Geography", "Civics", "Economics", "SS Pedagogy"]
+      .sort(() => Math.random() - 0.5);
     const picked = [];
     const used = new Set();
     subjects.forEach((subj) => {
+      if (picked.length >= count) return;
       const pool = all.filter((q) => q.subject === subj && !state.bankAnswers[q.uid]);
       const src = pool.length ? pool : all.filter((q) => q.subject === subj);
       if (src.length) {
@@ -529,7 +606,7 @@
       }
     });
     const extra = all.filter((q) => !used.has(q.uid) && !state.bankAnswers[q.uid]);
-    while (picked.length < 10 && extra.length) {
+    while (picked.length < count && extra.length) {
       const idx = Math.floor(Math.random() * Math.min(extra.length, 40));
       picked.push(extra.splice(idx, 1)[0].uid);
     }
@@ -543,7 +620,7 @@
     state.bankFlashMode = true;
     state.bankFlashIdx = 0;
     switchTab("bank");
-    toast("⚡ 10-Q Power Drill ready! Keep your streak alive.");
+    toast(`⚡ ${picked.length}-Q ${count <= 5 ? "Brain Wakeup" : "Power Drill"} ready! Keep your streak alive.`);
   }
 
   function renderDashboard(root) {
@@ -712,11 +789,11 @@
       }
       switchTab("ebook");
     };
-    document.getElementById("dash-power-drill").onclick = startPowerDrill;
+    document.getElementById("dash-power-drill").onclick = () => startPowerDrill(10);
     document.getElementById("dash-start-mock").onclick = () => switchTab("mock");
     document.getElementById("mis-read").onclick = () => switchTab("ebook");
     document.getElementById("mis-quiz").onclick = () => {
-      if (!m2Done && !state.bankPowerUids) startPowerDrill();
+      if (!m2Done && !state.bankPowerUids) startPowerDrill(10);
       else switchTab("bank");
     };
     document.getElementById("mis-cards").onclick = () => switchTab("rapid");
@@ -1194,7 +1271,7 @@
         </div>`
       : Array.isArray(state.bankPowerUids)
         ? `<div class="session-banner">
-            <span><b>⚡ 10-Q Power Drill</b> • Stay sharp with balanced questions across subjects!</span>
+            <span><b>⚡ ${filtered.length}-Q ${filtered.length <= 5 ? "Brain Wakeup" : "Power Drill"}</b> • Stay sharp with balanced questions across subjects!</span>
             <button type="button" class="btn secondary" id="btn-exit-power" style="padding:5px 11px;font-size:12.5px;">Back to Full Bank</button>
           </div>`
         : "";
@@ -1244,7 +1321,7 @@
     document.getElementById("bk-pool").onchange = (e) => { state.bankPool = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
     document.getElementById("bk-subj").onchange = (e) => { state.bankSubject = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
     document.getElementById("bk-badge").onchange = (e) => { state.bankBadge = e.target.value; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root); };
-    document.getElementById("bk-power-drill").onclick = startPowerDrill;
+    document.getElementById("bk-power-drill").onclick = () => startPowerDrill(10);
     document.getElementById("bk-bm-only").onclick = () => {
       state.bankOnly = state.bankOnly === "bookmarks" ? "all" : "bookmarks"; state.bankPowerUids = null; state.bankPage = 1; state.bankFlashIdx = 0; saveState(); renderBank(root);
     };
